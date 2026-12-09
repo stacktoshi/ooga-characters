@@ -153,6 +153,106 @@
       H.both(g,[[x-.58,low,1.07],[x+.13,low-.18,1.28],[x+.22,high-.20,.90],[x+.12,high,.64]],"#726c66");
     }
   };
+  const screechOwl = (u) => {
+    const g = geometry(), tau = Math.PI*2;
+    // Full through the breast, with the shoulders tucked under a broad head.
+    const rings = [
+      [.26,.31,.33,-.16],[.57,.57,.51,-.17],[1.07,.80,.66,-.11],
+      [1.67,.96,.78,-.02],[2.15,1.00,.78,.06],[2.54,.90,.69,.13],
+      [2.85,.71,.56,.18],[3.00,.42,.36,.18]
+    ];
+    const bodyPoint = ([y,w,d,z],a) => [w*Math.sin(a),y,z+d*Math.cos(a)];
+    for(let j=1;j<rings.length;j++) for(let i=0;i<24;i++) {
+      const a=i*tau/24, b=(i+1)*tau/24, f=Math.cos((a+b)/2);
+      const color = f>.18 ? "#d3cabc" : f>-.44 ? "#a79b8e" : "#706962";
+      H.poly(g,[bodyPoint(rings[j-1],a),bodyPoint(rings[j-1],b),
+        bodyPoint(rings[j],b),bodyPoint(rings[j],a)], color,[Math.sin(a),0,Math.cos(a)]);
+    }
+    for(const s of [-1,1]) {
+      const foot=s*.31;
+      H.loft(g,[[.04,.10,.14,.06,foot,.14],[.42,.14,.15,.08,foot,-.03],[.63,.18,.16,.09,foot,-.12]],"#d9ceb5");
+      for(const toe of [-1,1]) H.loft(g,[[-.12,.025,.045,.01,foot+toe*.15,.46],
+        [.015,.065,.12,.03,foot+toe*.13,.40],[.085,.08,.19,.04,foot+toe*.09,.24]],["#51483c","#aa8b60"]);
+      // Each feather lies along the flank. Shorter coverts overlap the long,
+      // dark-tipped flight feathers underneath them.
+      const feather = (a,y,length,width,tone,mottled) => {
+        const at = (t,off,rise) => {
+          const bearing=a+t*.38+off, r=(1-.47*t*t)*(1+.045*Math.sin(t*Math.PI))+rise;
+          return [s*r*Math.sin(bearing),y-length*t,.04-.88*t+r*.83*Math.cos(bearing)];
+        };
+        let prev;
+        for(const [t,w] of [[0,.14],[.19,.88],[.47,1],[.79,.70],[1,.025]]) {
+          const row=[at(t,-w*width,0),at(t,0,.035),at(t,w*width,0)];
+          if(prev) for(let k=0;k<2;k++) H.both(g,[prev[k],prev[k+1],row[k+1],row[k]],
+            t===1 ? H.shade(tone,.77) : k ? tone : H.shade(tone,.93));
+          prev=row;
+        }
+        if(mottled) for(const t of [.35,.56,.70]) {
+          H.both(g,[at(t-.03,-.055,.044),at(t,-.012,.046),at(t+.044,-.044,.044)],"#534f48");
+          H.both(g,[at(t+.008,.018,.045),at(t+.015,.051,.044),at(t+.048,.028,.045)],"#c9c6b6");
+        }
+      };
+      for(let i=0;i<6;i++) feather(2.63-i*.26,2.19+i*.045,2.42-i*.13,.21,
+        ["#57524f","#696059","#655d57","#786d66","#766e68","#837971"][i],false);
+      for(let i=0;i<8;i++) feather(2.88-i*.25,2.50+.16*Math.sin(i*.42),1.30+.12*Math.cos(i),.19,
+        ["#635f5c","#827974","#958b80","#aaa194"][i%4],true);
+
+    }
+    // Thin shafts and transverse bars give the breast its bark-like markings.
+    for (let j=1;j<rings.length;j++) for(let i=-4;i<=4;i++) {
+      const a=i*.32+.10*Math.sin(i*4+j*2);
+      const at=(da,t)=>{
+        const angle=a+da, low=bodyPoint(rings[j-1],angle), high=bodyPoint(rings[j],angle);
+        return [low[0]+(high[0]-low[0])*t+.017*Math.sin(angle),
+          low[1]+(high[1]-low[1])*t,low[2]+(high[2]-low[2])*t+.017*Math.cos(angle)];
+      };
+      const ink = (i+j)%3 ? "#706860" : "#8e8276";
+      H.both(g,[at(-.037,.91),at(.044,.83),at(.004,.08)],ink);
+      for(const t of [.45,.71]) H.both(g,[at(-.13,t+.09),at(.006,t),at(.10,t+.04),at(.01,t-.08)],ink);
+    }
+    const lean = -.67, c = Math.cos(lean), sn = Math.sin(lean);
+    for (let i=0;i<g.verts.length;i+=3) {
+      const x=g.verts[i], z=g.verts[i+2];
+      g.verts[i]=c*x+sn*z; g.verts[i+2]=c*z-sn*x;
+    }
+    H.loft(g,[[2.50,.70,.54,.38,0,.15],[2.75,.92,.68,.37,0,.17],
+      [3.32,.97,.69,.36,0,.17],[3.65,.87,.63,.38,0,.15],
+      [3.80,.62,.49,.33,0,.14]],"#827a73");
+    for(const side of [-1,1]) {
+      const front=(x,y,z)=>[side*x,y,z-.38*x*x];
+      const patch=(pairs,z,col)=>H.poly(g,pairs.map(([x,y])=>front(x,y,z)),col,H.FRONT);
+      // Two cheek fans surround the eyes; the swept brow continues into a short tuft.
+      const cheek=[[.04,3.31],[.23,3.52],[.66,3.68],[.87,3.50],[.95,3.18],
+        [.87,2.90],[.70,2.64],[.45,2.57],[.18,2.68],[.07,2.90]];
+      for(let i=0;i<cheek.length;i++){
+        const [x,y]=cheek[i], [xx,yy]=cheek[(i+1)%cheek.length];
+        H.poly(g,[front(.43,3.17,1.01),front(x,y,.96),front(xx,yy,.96)],
+          ["#aaa098","#aba199","#b6aca1","#a99e94","#b6ab9d"][i%5],H.FRONT);
+      }
+      const eye=(rx,ry,z,color)=>{
+        const pts=[];
+        for(let i=0;i<18;i++){const a=i*tau/18; pts.push(front(.44+rx*Math.cos(a),3.24+ry*Math.sin(a),z));}
+        H.poly(g,pts,color,H.FRONT);
+      };
+      eye(.285,.28,1.035,"#403a34"); eye(.242,.238,1.05,"#e5cb69"); eye(.108,.145,1.065,"#201e20");
+      patch([[.40,3.31],[.43,3.33],[.44,3.31],[.42,3.29]],1.08,"#dddccf");
+      H.loft(g,[[3.50,.24,.25,.11,side*.67,.15],[3.80,.20,.21,.08,side*.74,.11],
+        [4.08,.10,.13,.06,side*.81,.07],[4.19,.018,.03,.01,side*.84,.03]],["#716a66","#8e8278","#c1b8a9"]);
+      patch([[.02,3.30],[.22,3.57],[.64,3.81],[.80,3.89],[.68,3.62],[.37,3.49],[.10,3.25]],1.08,"#bfb8ae");
+      for (let i=0;i<6;i++){
+        const x=.20+i*.096, y=3.49+i*.053;
+        patch([[x,y],[x+.025,y+.086],[x+.073,y+.119],[x+.055,y+.028]],1.10,i%2?"#716a62":"#8e8579");
+      }
+      for (let i=0;i<7;i++) {
+        const y=2.70+i*.084, x=.69+.15*Math.sin(i*.46);
+        patch([[x,y],[x+.075,y+.10],[x+.038,y-.044]],.99,i%2?"#706860":"#8c8279");
+      }
+      patch([[.075,3.08],[.25,2.88],[.17,2.70],[.02,2.80]],1.02,"#d1c5ac");
+    }
+    H.poly(g,[[-.135,2.96,1.035],[0,3.03,1.19],[0,2.65,1.145]],"#948d81",H.FRONT);
+    H.poly(g,[[0,3.03,1.19],[.135,2.96,1.035],[0,2.65,1.145]],"#b8ad96",H.FRONT);
+    return H.scaled(g,u);
+  };
   const upperSleeve = (body, u) => {
     const y = body.elbow.y/u, z = body.elbow.z/u;
     const g = geometry();
@@ -231,6 +331,10 @@
         k.loin = [suit, suitDk];
       },
       gear(k) {
+        const owl = BL.scene.createNode({ geometry: screechOwl(k.u),
+          position: { x: 5.12*k.u, y: 7.0*k.u, z: .14*k.u },
+          rotation: { x: 0, y: -.13, z: 0 } });
+        BL.scene.addChild(k.parts.torso, owl);
         const suit = k.color("#817b74"), suitDk = k.color("#726e69"), shirt = k.color("#c2d8cf");
         const trouser = k.color("#2c3a52"), trouserDk = k.color("#233043"), shoe = k.color("#17191c");
         const sleeve = makeVox();
