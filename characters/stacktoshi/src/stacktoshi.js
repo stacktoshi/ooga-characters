@@ -153,6 +153,45 @@
       H.both(g,[[x-.58,low,1.07],[x+.13,low-.18,1.28],[x+.22,high-.20,.90],[x+.12,high,.64]],"#726c66");
     }
   };
+  const santaHat = (u, segments = 24) => {
+    const g = geometry(), fur = "#fff8e9";
+    // Rings turn with the fold so the red tip hangs down opposite the owl.
+    // Each row gives the centre, two radii and the roll of its cross-section.
+    const shell = (rows, fabric, plush) => {
+      let previous;
+      for (const [cx,cy,cz,w,d,roll] of rows) {
+        const ring = [];
+        for (let j=0;j<segments;j++) {
+          const a = j*2*Math.PI/segments;
+          const rounded = n => Math.sign(n)*Math.abs(n)**.75;
+          const nap = plush ? 1+.017*Math.cos(9*a) : 1+.035*Math.cos(5*a+.5);
+          const across = w*nap*rounded(Math.cos(a));
+          ring.push([cx+across*Math.cos(roll), cy+across*Math.sin(roll),
+            cz+d*nap*rounded(Math.sin(a))]);
+        }
+        if (previous) for (let j=0;j<segments;j++) {
+          const next = (j+1)%segments;
+          H.both(g,[previous[j],ring[j],ring[next],previous[next]],fabric);
+        }
+        previous = ring;
+      }
+    };
+    shell([[0,7.80,0,3.58,3.34,0],[.06,8.65,-.05,3.75,3.51,.01],
+      [-.10,9.94,-.13,3.19,2.95,.12],[-.62,11.06,-.18,2.36,2.17,.38],
+      [-1.69,11.70,-.19,1.63,1.53,.92],[-2.85,11.66,-.06,1.12,1.08,1.63],
+      [-3.69,11.10,.19,.82,.80,2.14],[-4.26,10.35,.41,.56,.54,2.54],
+      [-4.57,9.83,.58,.29,.28,2.81]],"#c22232",false);
+    // The trim rolls back under itself, with its fullest part halfway up.
+    const brim = [], pom = [];
+    for (let i=0;i<=12;i++) {
+      const a=Math.PI*i/12, rise=-Math.cos(a), round=Math.sin(a);
+      brim.push([0,7.87+.87*rise,0,3.53+.72*round,3.38+.69*round,.035]);
+      pom.push([-4.62,9.33+.88*rise,.63,.89*round,.87*round,0]);
+    }
+    shell(brim,fur,true);
+    shell(pom,fur,true);
+    return H.scaled(g,u);
+  };
   const screechOwl = (u) => {
     const g = geometry(), tau = Math.PI*2;
     // Full through the breast, with the shoulders tucked under a broad head.
@@ -334,6 +373,9 @@
         const owl = BL.scene.createNode({ geometry: screechOwl(k.u),
           position: { x: 5.12*k.u, y: 7.0*k.u, z: .14*k.u },
           rotation: { x: 0, y: -.13, z: 0 } });
+        // Face the little pom away from Stacktoshi and seat the brim between the ear tufts.
+        BL.scene.addChild(owl, BL.scene.createNode({ geometry: santaHat(.17*k.u, 12),
+          position: { x: 0, y: 2.57*k.u, z: .19*k.u }, rotation: { x: 0, y: 2.7, z: 0 } }));
         BL.scene.addChild(k.parts.torso, owl);
         const suit = k.color("#817b74"), suitDk = k.color("#726e69"), shirt = k.color("#c2d8cf");
         const trouser = k.color("#2c3a52"), trouserDk = k.color("#233043"), shoe = k.color("#17191c");
@@ -354,6 +396,13 @@
         };
         k.parts.legR.geometry = k.vg(leg(-1), { x: -2 * k.u, y: -5 * k.u, z: -2.5 * k.u });
         k.parts.legL.geometry = k.vg(leg(1), { x: -2 * k.u, y: -5 * k.u, z: -2.5 * k.u });
+      },
+      hatNodes(k) {
+        // Pitch around the brim so its front clears the fringe and its back sits low.
+        const cap = BL.models.moved(santaHat(k.u), 0, -7.87*k.u, 0);
+        BL.scene.addChild(k.parts.head, BL.scene.createNode({ geometry: cap,
+          scale: { x: 1.07, y: 1, z: 1.07 }, rotation: { x: -.20, y: 0, z: 0 },
+          position: { x: 0, y: 7.82*k.u, z: 0 } }));
       },
       club: () => ({ default: geometry(), rest: { x: .95, z: .05 } }),
       model(k, wear) {
